@@ -1,6 +1,6 @@
 import { store } from '../store.js';
 import { h, btn, icon, go, toast, confirmDialog } from '../ui.js';
-import { checkPlanText } from '../validate.js';
+import { checkImportText } from '../validate.js';
 
 export function importView() {
   let result = null;
@@ -15,6 +15,14 @@ export function importView() {
     out.replaceChildren();
     bottom.replaceChildren();
     if (!result) return;
+    if (result.ok && result.kind === 'garmin') {
+      const g = result.garmin;
+      out.append(h('div', { class: 'card' },
+        h('p', { class: 'ok-text' }, 'סיכום Garmin תקין'),
+        h('p', {}, `${g.days.length} ימים, ${g.activities.length} פעילויות. ייבוא מחליף את נתוני Garmin הקיימים.`)));
+      bottom.append(btn('ייבא', 'primary', doImport));
+      return;
+    }
     if (result.ok) {
       const p = result.plan;
       const count = p.days.reduce((n, d) => n + d.exercises.length, 0);
@@ -45,13 +53,18 @@ export function importView() {
 
   function check() {
     const text = area.value.trim();
-    result = text ? checkPlanText(text, refs()) : null;
+    result = text ? checkImportText(text, refs()) : null;
     if (!text) toast('הדבק קודם את התוכנית');
     renderResult();
   }
 
   async function doImport() {
     if (!result || !result.ok) return;
+    if (result.kind === 'garmin') {
+      if (!store.saveGarmin(result.garmin)) { toast('לא הצלחנו לשמור. גבה עכשיו.'); return; }
+      go('#/journal');
+      return;
+    }
     if (store.plan) {
       const msg = store.session ? 'להחליף את התוכנית? האימון שנקטע יימחק. ההיסטוריה נשמרת.' : 'להחליף את התוכנית הפעילה? ההיסטוריה נשמרת.';
       if (!(await confirmDialog(msg, 'החלף'))) return;
@@ -71,7 +84,7 @@ export function importView() {
   return h('div', { class: 'screen' },
     h('div', { class: 'topbar' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'חזרה' }, icon('back'))),
     h('div', { class: 'content' },
-      h('h1', { class: 'title' }, 'ייבוא תוכנית'),
+      h('h1', { class: 'title' }, 'ייבוא'),
       store.plan ? h('p', { class: 'sub' }, 'הייבוא מחליף את התוכנית הפעילה. ההיסטוריה נשמרת.') : null,
       area,
       h('div', { class: 'nav3', style: 'grid-template-columns:1fr 1fr' },

@@ -19,7 +19,7 @@ function toggle(label, checked, onChange) {
 
 async function exportBackup() {
   const now = Date.now();
-  const json = JSON.stringify(buildBackup({ plan: store.plan, log: store.log, settings: store.settings }, now), null, 2);
+  const json = JSON.stringify(buildBackup({ plan: store.plan, log: store.log, settings: store.settings, garmin: store.garmin }, now), null, 2);
   const name = backupFileName(now);
   try {
     const file = new File([json], name, { type: 'application/json' });
@@ -61,10 +61,10 @@ export function settingsView() {
     }
     const b = r.backup;
     importOut.append(h('div', { class: 'card' },
-      h('p', { class: 'h-card' }, `בגיבוי: ${b.log.length} אימונים${b.plan ? ', תוכנית ' + b.plan.title : ''}.`),
+      h('p', { class: 'h-card' }, `בגיבוי: ${b.log.length} אימונים${b.plan ? ', תוכנית ' + b.plan.title : ''}${b.garmin ? ', נתוני Garmin' : ''}.`),
       btn('מיזוג', 'secondary', () => {
-        const m = mergeBackup({ plan: store.plan, log: store.log, settings: store.settings }, b);
-        store.replaceAll({ plan: m.plan, log: m.log, settings: m.settings });
+        const m = mergeBackup({ plan: store.plan, log: store.log, settings: store.settings, garmin: store.garmin }, b);
+        store.replaceAll({ plan: m.plan, log: m.log, settings: m.settings, garmin: m.garmin });
         toast(`נוספו ${m.added} אימונים`); redraw();
       }),
       btn('החלפה', 'danger', async () => {

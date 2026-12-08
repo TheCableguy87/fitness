@@ -1,13 +1,14 @@
 // Safe localStorage wrapper with schema versions, migration and corrupt-data quarantine.
 export const SCHEMA_VERSION = 1;
 const PREFIX = 'fit.';
-export const KEYS = { plan: 'plan', log: 'log', draft: 'draft', settings: 'settings', meta: 'meta' };
+export const KEYS = { plan: 'plan', log: 'log', draft: 'draft', settings: 'settings', meta: 'meta', garmin: 'garmin' };
 
 export const DEFAULTS = {
   plan: () => null,
   log: () => [],
   draft: () => null,
   settings: () => ({ sound: true, vibrate: false, wakeLock: true }),
+  garmin: () => null,
   meta: () => ({ lastBackupAt: null, snoozeUntil: 0, lastError: null }),
 };
 

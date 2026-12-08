@@ -10,8 +10,9 @@ import { importView } from './views/import.js';
 import { workoutView } from './views/workout.js';
 import { summaryView } from './views/summary.js';
 import { settingsView } from './views/settings.js';
+import { journalView } from './views/journal.js';
 
-const routes = { '': homeView, day: dayView, import: importView, workout: workoutView, summary: summaryView, settings: settingsView };
+const routes = { '': homeView, day: dayView, import: importView, workout: workoutView, summary: summaryView, settings: settingsView, journal: journalView };
 const main = () => document.getElementById('app');
 let cleanup = null;
 let alertsEl = null;

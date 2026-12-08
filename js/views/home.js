@@ -37,7 +37,9 @@ export function homeView() {
 
   const top = h('div', { class: 'topbar' },
     h('div', {}, h('h1', { class: 'title' }, 'כושר ביתי'), plan ? h('p', { class: 'sub' }, plan.title) : null),
-    h('a', { class: 'icon-btn', href: '#/settings', 'aria-label': 'הגדרות' }, icon('gear')));
+    h('div', { class: 'row' },
+      h('a', { class: 'icon-btn', href: '#/journal', 'aria-label': 'יומן' }, icon('list')),
+      h('a', { class: 'icon-btn', href: '#/settings', 'aria-label': 'הגדרות' }, icon('gear'))));
 
   if (store.updateAvailable) content.append(updateBanner());
   store.notices.forEach((n) => content.append(h('div', { class: 'banner warn' }, icon('warn', 'ic-warn'), h('p', {}, n))));

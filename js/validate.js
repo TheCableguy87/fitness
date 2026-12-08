@@ -80,3 +80,51 @@ export function checkPlanText(text, knownRefs = null) {
   const r = validatePlan(parsed.value, knownRefs);
   return { ...r, plan: r.ok ? parsed.value : null };
 }
+
+// ---- Garmin summary (garmin/summary.json written by the PC script) ----
+export function isGarminSummary(o) {
+  return !!o && typeof o === 'object' && !Array.isArray(o) && typeof o.generatedAt === 'string'
+    && Array.isArray(o.days) && Array.isArray(o.activities) && !!o.baseline && typeof o.baseline === 'object';
+}
+
+const DAY_FIELDS = ['restingHr', 'sleepScore', 'sleepMin', 'hrvAvg', 'bodyBatteryMax', 'bodyBatteryMin', 'stressAvg', 'steps'];
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+
+// Returns { ok, errors: [{path, message}], garmin } where garmin is the slim copy to store.
+export function validateGarmin(o) {
+  const errors = [];
+  const err = (path, message) => errors.push({ path, message });
+  if (!isGarminSummary(o)) return { ok: false, errors: [{ path: 'Garmin', message: 'לא נראה כמו סיכום Garmin' }] };
+  if (Number.isNaN(Date.parse(o.generatedAt))) err('generatedAt', 'תאריך לא תקין');
+  if (o.days.length > 400) err('days', 'יותר מדי ימים (עד 400)');
+  if (o.activities.length > 2000) err('activities', 'יותר מדי פעילויות (עד 2000)');
+  const seen = new Set();
+  o.days.slice(0, 400).forEach((d, i) => {
+    const p = `ימים > ${i + 1}`;
+    if (!d || typeof d !== 'object') return err(p, 'חייב להיות אובייקט');
+    if (typeof d.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) err(p, 'date חייב להיות YYYY-MM-DD');
+    else if (seen.has(d.date)) err(p, `תאריך כפול: ${d.date}`);
+    else seen.add(d.date);
+    for (const f of DAY_FIELDS) if (d[f] !== undefined && d[f] !== null && !isNumber(d[f])) err(p, `${f} חייב להיות מספר`);
+  });
+  o.activities.slice(0, 2000).forEach((a, i) => {
+    const p = `פעילויות > ${i + 1}`;
+    if (!a || typeof a !== 'object') return err(p, 'חייב להיות אובייקט');
+    if (typeof a.type !== 'string' || !a.type) err(p, 'חסר type');
+    if (typeof a.startTime !== 'string' || Number.isNaN(Date.parse(a.startTime))) err(p, 'startTime לא תקין');
+    if (!isNumber(a.durationSec) || a.durationSec < 0 || a.durationSec > 86400) err(p, 'durationSec לא תקין');
+    for (const f of ['avgHr', 'maxHr', 'trainingEffect', 'trainingLoad']) if (a[f] !== undefined && a[f] !== null && !isNumber(a[f])) err(p, `${f} חייב להיות מספר`);
+    if (a.hrZonesSec !== undefined && !(Array.isArray(a.hrZonesSec) && a.hrZonesSec.every(isNumber))) err(p, 'hrZonesSec חייב להיות מערך מספרים');
+  });
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, errors: [], garmin: { generatedAt: o.generatedAt, days: o.days, activities: o.activities, baseline: o.baseline, ...(o.sync ? { sync: o.sync } : {}) } };
+}
+
+// One entry point for the import screen: a Garmin summary or a plan, by shape.
+export function checkImportText(text, knownRefs = null) {
+  const parsed = parseJson(text);
+  if (!parsed.ok) return { kind: 'plan', ok: false, jsonError: true, line: parsed.line, errors: [], warnings: [] };
+  if (isGarminSummary(parsed.value)) return { kind: 'garmin', warnings: [], ...validateGarmin(parsed.value) };
+  const r = validatePlan(parsed.value, knownRefs);
+  return { kind: 'plan', ...r, plan: r.ok ? parsed.value : null };
+}

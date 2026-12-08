@@ -15,6 +15,10 @@ const P = {
   back: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
   play: '<path d="M8 5.500v13l11-6.500z"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
+  moon: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>',
+  dumbbell: '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>',
+  run: '<circle cx="15" cy="4.500" r="1.800"/><path d="M12 8l-3 5 4 2-1 6M12 8l3 4h4M9 13l-2 4H3M12 8H8l-2 3"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
 };
 
 export function icon(name, cls = '') {

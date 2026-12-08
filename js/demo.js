@@ -12,7 +12,8 @@ const add = (p, q) => [p[0] + q[0], p[1] + q[1]];
 const mul = (p, k) => [p[0] * k, p[1] * k];
 const lerp = (a, b, k) => a + (b - a) * k;
 const lerp2 = (p, q, k) => [lerp(p[0], q[0], k), lerp(p[1], q[1], k)];
-const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
+// Sine ease-in-out: softer start and stop than a quadratic, closer to how a person moves.
+const ease = (k) => (1 - Math.cos(Math.PI * k)) / 2;
 const total = (name) => (name.startsWith('arm') ? L.upper + L.fore : L.thigh + L.shin);
 
 // Two-bone IK. sign picks the side of the root->target line the middle joint sits on.
@@ -169,31 +170,61 @@ export function createDemo(demo) {
     if (c.back) s('polyline', { class: 'gr', points: pts([back, c.y], [back, c.y - 60]) }, scene);
   }
   (demo.guide || []).forEach((g) => s('line', { class: 'guide', x1: g[0], y1: g[1], x2: g[2], y2: g[3] }, scene));
-  const el = {};
-  const limb = (name, far) => { el[name] = s('polyline', { class: 'limb' + (far ? ' far' : '') + (accent.has(name) ? ' acc' : '') }, scene); };
-  limb('legF', true); limb('armF', true);
-  el.hipBar = s('line', { class: 'bar' }, scene);
-  el.shBar = s('line', { class: 'bar' }, scene);
-  el.torso = s('line', { class: 'torso' + (accent.has('torso') ? ' acc' : '') }, scene);
-  limb('legN', false); limb('armN', false);
-  el.neck = s('line', { class: 'neck' }, scene);
-  el.head = s('circle', { class: 'head', r: L.head }, scene);
+  // Figure = tapered segments (thicker upper limb), filled head, hand and foot. Drawn up to 3 times:
+  // two faint ghosts (the range-of-motion extremes) and the live figure on top.
+  const seg = (parent, cls) => s('line', { class: cls }, parent);
+  function figure(cls) {
+    const g = s('g', { class: 'fig ' + cls }, scene);
+    const el = {};
+    const limb = (name, far) => {
+      const c = 'seg' + (far ? ' far' : '') + (accent.has(name) ? ' acc' : '');
+      const arm = name.startsWith('arm');
+      el[name] = { a: seg(g, c + (arm ? ' ua' : ' ul')), b: seg(g, c + (arm ? ' fa' : ' sl')), c: arm ? s('circle', { class: c + ' hand', r: 6 }, g) : seg(g, c + ' ft') };
+    };
+    limb('legF', true); limb('armF', true);
+    el.hipBar = seg(g, 'bar');
+    el.shBar = seg(g, 'bar');
+    el.torso = seg(g, 'torso' + (accent.has('torso') ? ' acc' : ''));
+    limb('legN', false); limb('armN', false);
+    el.neck = seg(g, 'neck');
+    el.head = s('circle', { class: 'head', r: L.head + 1 }, g);
+    return el;
+  }
+  const line = (e, a, b) => { e.setAttribute('x1', a[0]); e.setAttribute('y1', a[1]); e.setAttribute('x2', b[0]); e.setAttribute('y2', b[1]); };
+  function pose(el, p) {
+    for (const name of LIMBS) {
+      const q = p[name];
+      const l = el[name];
+      line(l.a, q.root, q.mid);
+      line(l.b, q.mid, q.end);
+      if (name.startsWith('leg')) line(l.c, q.end, q.toe);
+      else { l.c.setAttribute('cx', q.end[0]); l.c.setAttribute('cy', q.end[1]); }
+    }
+    line(el.torso, p.hip, p.shoulder);
+    line(el.neck, p.shoulder, p.head);
+    el.head.setAttribute('cx', p.head[0]);
+    el.head.setAttribute('cy', p.head[1]);
+    const bar = (e, a, b, on) => { e.style.display = on ? '' : 'none'; if (on) line(e, a, b); };
+    bar(el.shBar, p.roots.armN, p.roots.armF, !!demo.shoulderW);
+    bar(el.hipBar, p.roots.legN, p.roots.legF, !!demo.hipW);
+  }
+  const n = demo.frames.length;
+  const ghostIdx = n > 1 ? [0, Math.floor(n / 2)] : [];
+  ghostIdx.forEach((i) => pose(figure('ghost'), solve(demo.frames[i], demo)));
+  const shadow = s('ellipse', { class: 'shadow', cy: GROUND + 7, rx: 44, ry: 5 }, scene);
+  const el = figure('live');
   const label = s('text', { class: 'lbl', x: 24, y: 48, 'text-anchor': 'start' }, svg);
 
   function draw(phase) {
     const { frame, label: lb } = frameAt(demo, phase);
+    // Slow breathing sway on the torso and head; fades out for fast demos.
+    const amp = Math.min(1, Math.max(0, (demo.duration - 1.5) / 2));
+    const br = Math.sin((2 * Math.PI * phase * demo.duration) / 3.2) * amp;
+    frame.torso += br * 1.2;
+    frame.head -= br * 2;
     const p = solve(frame, demo);
-    const set = (e, o) => { for (const [k, v] of Object.entries(o)) e.setAttribute(k, v); };
-    for (const name of LIMBS) {
-      const q = p[name];
-      el[name].setAttribute('points', name.startsWith('leg') ? pts(q.root, q.mid, q.end, q.toe) : pts(q.root, q.mid, q.end));
-    }
-    set(el.torso, { x1: p.hip[0], y1: p.hip[1], x2: p.shoulder[0], y2: p.shoulder[1] });
-    set(el.neck, { x1: p.shoulder[0], y1: p.shoulder[1], x2: p.head[0], y2: p.head[1] });
-    set(el.head, { cx: p.head[0], cy: p.head[1] });
-    const bar = (e, a, b, on) => { e.style.display = on ? '' : 'none'; if (on) set(e, { x1: a[0], y1: a[1], x2: b[0], y2: b[1] }); };
-    bar(el.shBar, p.roots.armN, p.roots.armF, !!demo.shoulderW);
-    bar(el.hipBar, p.roots.legN, p.roots.legF, !!demo.hipW);
+    pose(el, p);
+    shadow.setAttribute('cx', p.hip[0]);
     label.textContent = lb || '';
     return p;
   }
